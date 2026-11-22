@@ -1,8 +1,10 @@
 # escalation-desk
 
+> **Part of the seat**, a collection of Hermes plugins that work together: watch, decide, act, prove, hand off. This one covers **hand off**: a stuck agent gets an answer. [See the whole collection](https://github.com/percyhendrux123-prog#the-seat-a-collection-of-hermes-plugins).
+
 When an agent gets stuck, someone has to answer. This is the loop that does it without a person sitting in a chat window.
 
-I run two businesses and two client deployments on a team of Hermes agents. Each client has their own agent on their own Mac. When a client's agent hits something it can't handle, it messages my operator agent. This repo is a clean, standalone version of the loop that takes it from there: catch the escalation, tell the person it landed, work the problem, check what the fix is allowed to do, reply once, and keep the evidence.
+I run two businesses and two client systems on a team of Hermes agents. Each client has their own agent on their own Mac. When a client's agent hits something it can't handle, it messages my operator agent. This repo is a clean, standalone version of the loop that takes it from there: catch the escalation, tell the person it landed, work the problem, check what the fix is allowed to do, reply once, and keep the evidence.
 
 ## A real night
 
