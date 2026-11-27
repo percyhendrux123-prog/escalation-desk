@@ -1,5 +1,7 @@
 # escalation-desk
 
+[![CI](https://github.com/percyhendrux123-prog/escalation-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/percyhendrux123-prog/escalation-desk/actions/workflows/ci.yml)
+
 > **Part of the seat**, a collection of Hermes plugins that work together: watch, decide, act, prove, hand off. This one covers **hand off**: a stuck agent gets an answer. [See the whole collection](https://github.com/percyhendrux123-prog#the-seat-a-collection-of-hermes-plugins).
 
 When an agent gets stuck, someone has to answer. This is the loop that does it without a person sitting in a chat window.
@@ -67,6 +69,27 @@ Python 3.9+, standard library only.
 python3 -m escalation_desk demo
 python3 -m unittest -v
 ```
+
+<details><summary>Sample demo output</summary>
+
+```text
+$ python3 -m escalation_desk demo
+watcher opened tickets: [1, 2]
+second pass (nothing new): []
+
+tickets
+  E1  done         App running with main window closed; reopen after the call.
+  E2  needs_human  Held for a person: refund
+
+outbox
+  -> client-1: Got it. This is with the operator now and you'll hear back shortly.
+  -> client-2: Got it. This is with the operator now and you'll hear back shortly.
+  -> client-1: Nothing's broken. The chat app is running but its main window is closed, so your agent has
+
+files in <temp dir>
+```
+
+</details>
 
 ## Use it
 
