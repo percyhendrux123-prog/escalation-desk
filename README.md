@@ -2,6 +2,11 @@
 
 [![CI](https://github.com/percyhendrux123-prog/escalation-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/percyhendrux123-prog/escalation-desk/actions/workflows/ci.yml)
 
+- **What it does:** catches an agent's escalation, sends a holding line, works the ticket through a leased dispatcher, checks the fix against a fail-closed approval gate, replies once and keeps the evidence.
+- **Why it matters:** it is a standalone version of the loop I run for live agents. The night below was handled while the person was on a video call, with no one in a chat window.
+- **Run it:** `python3 -m escalation_desk demo` (Python 3.9+, standard library, nothing to install).
+- **Tests:** `python3 -m unittest` (9 tests). CI runs them and the demo on Python 3.9 and 3.11.
+
 > **Part of the seat**, a collection of Hermes plugins that work together: watch, decide, act, prove, hand off. This one covers **hand off**: a stuck agent gets an answer. [See the whole collection](https://github.com/percyhendrux123-prog#the-seat-a-collection-of-hermes-plugins).
 
 When an agent gets stuck, someone has to answer. This is the loop that does it without a person sitting in a chat window.
