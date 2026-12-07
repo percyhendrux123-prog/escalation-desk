@@ -66,6 +66,10 @@ Nobody had a chat open. `python -m escalation_desk demo` replays a version of th
 - The included source and channel are JSONL files so it runs anywhere. In production I read iMessage on a Mac and reply through it. Write a class with `since(last_id)` for your source and `send(thread, text)` for your channel.
 - No scheduler. Run `watch_once` and `work_once` from launchd, cron, systemd, or a loop.
 
+## Grok Build
+
+On Grok: `/escalation-review` calls a local stdio MCP tool (Python 3.9+) to classify proposed action type labels under the default policy. Unknown labels are held. The tool takes no message text and never authorizes an action, opens a ticket, runs a handler, or sends a reply. No watcher, scheduler, store, or live channel is bundled in the Grok manifest.
+
 ## Run it
 
 Python 3.9+, standard library only.

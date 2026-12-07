@@ -1,0 +1,15 @@
+{
+  "name": "escalation-desk",
+  "version": "0.1.0",
+  "description": "Local, read-only review of proposed action types. No dispatcher, sends, or approvals.",
+  "author": { "name": "Deploy Axiom" },
+  "repository": "https://github.com/percyhendrux123-prog/escalation-desk",
+  "license": "MIT",
+  "skills": "./grok/skills",
+  "mcpServers": {
+    "escalation-desk": {
+      "command": "python3",
+      "args": ["-BI", "${GROK_PLUGIN_ROOT}/grok/policy_mcp.py"]
+    }
+  }
+}
