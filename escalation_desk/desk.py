@@ -14,14 +14,14 @@ Dispatcher, per ticket:
   4. If anything is held, the ticket goes to a human and no reply is sent
      that pretends the work is done.
   5. Otherwise send the reply (at most once) and close the ticket with
-     its evidence.
+     its evidence. If the reply may not have gone out, a person gets it.
 """
 import re
 import socket
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
-from .gate import Action, review
+from .gate import DEFAULT_POLICY, Action, review
 from .io import Message
 from .store import Store
 
@@ -42,20 +42,26 @@ Handler = Callable[[Any], Resolution]
 
 class Desk:
     def __init__(self, store: Store, source, channel, trigger=DEFAULT_TRIGGER,
-                 holding_line: str = HOLDING_LINE, ticket_prefix: str = "E"):
+                 holding_line: str = HOLDING_LINE, ticket_prefix: str = "E",
+                 policy: Optional[Dict[str, str]] = None):
         self.store = store
         self.source = source
         self.channel = channel
         self.trigger = trigger
         self.holding_line = holding_line
         self.prefix = ticket_prefix
+        self.policy = DEFAULT_POLICY if policy is None else policy
 
     # sending --------------------------------------------------------------
     def send_once(self, idem_key: str, thread: str, text: str) -> bool:
         """Send unless this exact send already happened. Never double-texts."""
         if not self.store.record_send(idem_key, thread, text):
             return False
-        self.channel.send(thread, text)
+        try:
+            self.channel.send(thread, text)
+        except Exception as e:  # not retried: the channel may have taken it before it failed
+            self.store.event("send_failed", key=idem_key, error=type(e).__name__)
+            return False
         return True
 
     # watcher --------------------------------------------------------------
@@ -76,6 +82,9 @@ class Desk:
                     self.store.event("holding_sent", tid, source_msg_id=m.id)
             # advance only after the message is fully handled
             self.store.set_cursor(self.source.name, m.id)
+        unreadable = getattr(self.source, "unreadable", 0)
+        if unreadable:
+            self.store.event("unreadable_messages", count=unreadable)
         return opened
 
     # dispatcher -----------------------------------------------------------
@@ -85,30 +94,41 @@ class Desk:
         t = self.store.claim(worker, lease_s)
         if t is None:
             return None
-        tid = t["id"]
+        tid, attempt = t["id"], t["attempts"]
         if t["attempts"] > max_attempts:
             # Stop retrying something that keeps failing; a person looks at it.
             self.store.finish(tid, "needs_human",
-                              f"Failed {max_attempts} times; handing to a person.", {})
+                              f"Failed {max_attempts} times; handing to a person.", {}, attempt)
             return tid
         try:
             res = handler(t)
+            # The reply is an action too, whether or not the handler listed it.
+            actions = list(res.actions)
+            if not any(a.kind == "reply_in_thread" for a in actions):
+                actions.insert(0, Action("reply_in_thread"))
+            verdict = review(actions, self.policy)
+            evidence = dict(res.evidence)
         except Exception as e:  # leave it claimed; the lease expiry retries it
             self.store.event("handler_error", tid, error=repr(e)[:200])
             return tid
 
-        verdict = review(res.actions)
-        evidence = dict(res.evidence)
         evidence["allowed"] = [a.kind for a in verdict.allowed]
         evidence["held"] = [a.kind for a in verdict.held]
 
         if verdict.needs_human:
             self.store.finish(tid, "needs_human",
                               "Held for a person: " + ", ".join(a.kind for a in verdict.held),
-                              evidence)
+                              evidence, attempt)
             return tid
 
+        if not self.store.holds(tid, attempt):  # the lease ran out and another worker has it now
+            self.store.event("lease_lost", tid, worker=worker)
+            return tid
         sent = self.send_once(f"reply:{t['source_msg_id']}", t["thread"], res.reply)
         evidence["reply_sent"] = sent
-        self.store.finish(tid, "done", res.summary, evidence)
+        if sent:
+            self.store.finish(tid, "done", res.summary, evidence, attempt)
+        else:
+            self.store.finish(tid, "needs_human", "The reply may not have gone out. Check the thread.",
+                              evidence, attempt)
         return tid

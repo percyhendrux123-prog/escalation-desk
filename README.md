@@ -2,10 +2,10 @@
 
 [![CI](https://github.com/percyhendrux123-prog/escalation-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/percyhendrux123-prog/escalation-desk/actions/workflows/ci.yml)
 
-- **What it does:** catches an agent's escalation, sends a holding line, works the ticket through a leased dispatcher, checks the fix against a fail-closed approval gate, replies once and keeps the evidence.
+- **What it does:** catches an agent's escalation, sends a holding line, works the ticket through a leased dispatcher, checks the actions the handler reports against a fail-closed approval gate, replies once and keeps the evidence.
 - **Why it matters:** it is a standalone version of the loop I run for live agents. The night below was handled while the person was on a video call, with no one in a chat window.
 - **Run it:** `python3 -m escalation_desk demo` (Python 3.9+, standard library, nothing to install).
-- **Tests:** `python3 -m unittest` (9 tests). CI runs them and the demo on Python 3.9 and 3.11.
+- **Tests:** `python3 -m unittest` (30 tests). CI runs them and the demo on Linux (Python 3.9 to 3.13) and macOS (3.11 to 3.13).
 
 > **Part of the seat**, a collection of Hermes plugins that work together: watch, decide, act, prove, hand off. This one covers **hand off**: a stuck agent gets an answer. [See the whole collection](https://github.com/percyhendrux123-prog#the-seat-a-collection-of-hermes-plugins).
 
@@ -45,7 +45,7 @@ Nobody had a chat open. `python -m escalation_desk demo` replays a version of th
 
 - **Watcher** (`Desk.watch_once`) reads new messages after a saved cursor. Only messages addressed to the operator (`Axiom, ...`, `Operator: ...`) escalate. Change the trigger to fit your setup.
 - **Dispatcher** (`Desk.work_once`) claims a ticket inside a database transaction, so two workers can't take the same one. The claim is a lease. If a worker dies, the lease runs out and another worker retries the ticket. After three failed attempts it goes to a person.
-- **Gate** (`gate.review`) sorts each action the handler wants to take. Reversible, private work runs on its own. Anything that moves money, deletes data, makes a new price or promise, contacts a stranger, or deploys to production waits for a human. An action the gate doesn't recognize also waits. It fails closed.
+- **Gate** (`gate.review`) sorts each action the handler wants to take. Reversible, private work runs on its own. Anything that moves money, deletes data, makes a new price or promise, contacts a stranger, or deploys to production waits for a human. An action the gate doesn't recognize also waits. It fails closed. The reply itself is always reviewed as `reply_in_thread`. Pass your own `policy` to `Desk` to change the list.
 
 ## What it promises
 
@@ -53,12 +53,23 @@ Nobody had a chat open. `python -m escalation_desk demo` replays a version of th
 |---|---|
 | One ticket per escalation | `UNIQUE` on the source message id |
 | No double-texting | every send reserves an idempotency key first; a repeat send is a no-op |
-| Holding line survives a crash | the send is retried on every pass and the key keeps it to one |
-| Crashed worker doesn't strand a ticket | lease expiry hands it to the next worker |
-| No silent consequential action | the gate holds it and the ticket goes to `needs_human` |
+| Holding line survives a crash before the send | every pass checks for it and the key keeps it to one |
+| Crashed worker doesn't strand a ticket | lease expiry hands it to the next worker; the old one can no longer reply or close it |
+| `done` means the reply was sent | a reply the channel refused, or one lost in a crash, sends the ticket to `needs_human` |
+| No reported consequential action goes through | the gate holds it and the ticket goes to `needs_human` |
 | An evidence trail | every state change is a row in `events`; closed tickets carry their evidence |
 
-**Tradeoff, on purpose:** sends are at-most-once. If the process dies between reserving a send and the channel accepting it, that message is not retried. For client messaging I would rather miss one message and see it in the log than send it twice.
+**Tradeoff, on purpose:** sends are at-most-once. If the process dies between reserving a send and the channel accepting it, that message is not retried. For client messaging I would rather miss one message than send it twice. A send the channel refused is logged as `send_failed`. A ticket whose reply may be missing goes to `needs_human`.
+
+## Known limits
+
+- **The gate reviews what the handler reports. It can't stop a handler that acts on its own.** If your handler has a payment tool and uses it, the desk finds out only if the handler lists the action. Give the handler tools that can't do the held things, and let a person do those.
+- **Nobody is paged.** `needs_human` is a status in the database. Read `store.tickets()` and alert someone yourself.
+- The trigger is a word at the start of a message, not proof of who sent it. Treat the ticket text as untrusted when you hand it to an agent.
+- A holding line reserved just before a crash is not sent again and leaves no `send_failed` row.
+- A line in the JSONL inbox that can't be read is skipped and counted in an `unreadable_messages` event. Message ids must be numbers that go up.
+- The database holds message text. It is created for its owner only (`0600`), is not encrypted, and is never cleaned up. If it can't be written, nothing is sent.
+- "Reversible, private work" is the list in `gate.py`. The desk doesn't check that an action really is reversible.
 
 ## What it doesn't do
 
@@ -120,6 +131,6 @@ desk.watch_once()
 desk.work_once(handler)
 ```
 
-## License
+## Security and license
 
-MIT
+Report a security problem privately: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md). MIT.

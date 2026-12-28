@@ -89,7 +89,7 @@ def main():
                             negotiated = True
                             response = {'result': {'protocolVersion': version if version in VERSIONS else VERSIONS[0],
                                 'capabilities': {'tools': {}},
-                                'serverInfo': {'name': 'escalation-desk', 'version': '0.1.0'}}}
+                                'serverInfo': {'name': 'escalation-desk', 'version': '0.1.1'}}}
                     elif method == 'ping':
                         response = {'result': {}}
                     elif not ready:
