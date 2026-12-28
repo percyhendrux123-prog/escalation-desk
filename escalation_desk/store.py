@@ -4,6 +4,7 @@ Every state change is a single SQL statement or a short transaction, so two
 processes (a watcher and a dispatcher) can share the file safely.
 """
 import json
+import os
 import sqlite3
 import time
 from typing import Any, Dict, List, Optional
@@ -46,6 +47,8 @@ CREATE TABLE IF NOT EXISTS events (
 
 class Store:
     def __init__(self, path: str = ":memory:"):
+        if path != ":memory:" and not os.path.exists(path):  # it holds people's messages
+            os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
         self.db = sqlite3.connect(path, timeout=10, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -117,12 +120,23 @@ class Store:
         self.event("claimed", row["id"], worker=worker)
         return self.ticket(row["id"])
 
-    def finish(self, tid: int, status: str, summary: str, evidence: Dict[str, Any]) -> None:
-        self.db.execute(
-            "UPDATE tickets SET status=?, summary=?, evidence=?, lease_expires=NULL, updated_at=? WHERE id=?",
-            (status, summary, json.dumps(evidence, sort_keys=True), time.time(), tid),
+    def holds(self, tid: int, attempt: int) -> bool:
+        """True while this claim is the current one. Each claim raises ``attempts``, so it is the claim's number."""
+        t = self.ticket(tid)
+        return t["status"] == "claimed" and t["attempts"] == attempt
+
+    def finish(self, tid: int, status: str, summary: str, evidence: Dict[str, Any], attempt: int) -> bool:
+        """Close a ticket. False (and no change) if another worker has claimed it since."""
+        cur = self.db.execute(
+            "UPDATE tickets SET status=?, summary=?, evidence=?, lease_expires=NULL, updated_at=? "
+            "WHERE id=? AND status='claimed' AND attempts=?",
+            (status, summary, json.dumps(evidence, sort_keys=True, default=str), time.time(), tid, attempt),
         )
+        if cur.rowcount == 0:
+            self.event("lease_lost", tid, wanted=status)
+            return False
         self.event(status, tid, summary=summary)
+        return True
 
     def ticket(self, tid: int) -> sqlite3.Row:
         return self.db.execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()

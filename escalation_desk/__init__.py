@@ -6,4 +6,4 @@ from .store import Store
 
 __all__ = ["Desk", "Resolution", "HOLDING_LINE", "Action", "review",
            "JsonlChannel", "JsonlSource", "Message", "Store"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"

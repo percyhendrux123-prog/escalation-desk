@@ -25,7 +25,7 @@ def ok_handler(t):
                       actions=[Action("reply_in_thread")])
 
 
-class DeskTest(unittest.TestCase):
+class DeskBase(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.inbox = os.path.join(self.dir, "in.jsonl")
@@ -36,6 +36,8 @@ class DeskTest(unittest.TestCase):
     def msg(self, i, text, thread="t1"):
         return {"id": str(i), "thread": thread, "sender": "c", "text": text}
 
+
+class DeskTest(DeskBase):
     def test_only_addressed_messages_escalate(self):
         write(self.inbox, [self.msg(1, "hey"), self.msg(2, "Axiom, help"), self.msg(3, "axiom: also")])
         self.assertEqual(len(self.desk.watch_once()), 2)

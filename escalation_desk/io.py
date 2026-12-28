@@ -25,16 +25,26 @@ class JsonlSource:
 
     def __init__(self, path: str):
         self.path = path
+        self.unreadable = 0  # lines the last pass could not read
 
     def since(self, last_id: Optional[str]) -> Iterator[Message]:
+        self.unreadable = 0
         if not os.path.exists(self.path):
             return
         with open(self.path) as f:
             for line in f:
+                if not line.endswith("\n"):
+                    return  # still being written; the next pass reads it
                 if not line.strip():
                     continue
-                m = Message(**json.loads(line))
-                if last_id is None or int(m.id) > int(last_id):
+                try:
+                    m = Message(**json.loads(line))
+                    new = last_id is None or int(m.id) > int(last_id)
+                    int(m.id)
+                except (ValueError, TypeError):
+                    self.unreadable += 1  # one bad line must not hide the messages after it
+                    continue
+                if new:
                     yield m
 
 

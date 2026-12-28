@@ -1,6 +1,6 @@
 {
   "name": "escalation-desk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local, read-only review of proposed action types. No dispatcher, sends, or approvals.",
   "author": { "name": "Deploy Axiom" },
   "repository": "https://github.com/percyhendrux123-prog/escalation-desk",
